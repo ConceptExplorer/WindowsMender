@@ -40,28 +40,76 @@
 
 			<!-- Action Buttons Panel with Tooltips -->
 			<StackPanel Grid.Column="0" Margin="0,0,15,0">
-				<Button x:Name="BtnElevate" Content="Restart as Administrator" Click="BtnElevate_Click" Margin="0,0,0,12" Padding="10" Background="#FFC2185B" Foreground="White" FontWeight="Bold" Visibility="Collapsed"
+				<StackPanel.Resources>
+					<!-- Custom button template so disabled buttons fade out instead of turning white -->
+					<Style TargetType="Button">
+						<Setter Property="Foreground" Value="White"/>
+						<Setter Property="Background" Value="#FF333333"/>
+						<Setter Property="BorderBrush" Value="#FF444444"/>
+						<Setter Property="Padding" Value="10"/>
+						<Setter Property="Template">
+							<Setter.Value>
+								<ControlTemplate TargetType="Button">
+									<Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="{TemplateBinding Padding}">
+										<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+									</Border>
+									<ControlTemplate.Triggers>
+										<Trigger Property="IsMouseOver" Value="True">
+											<Setter TargetName="Bd" Property="BorderBrush" Value="#FF00ACC1"/>
+										</Trigger>
+										<Trigger Property="IsPressed" Value="True">
+											<Setter TargetName="Bd" Property="Opacity" Value="0.8"/>
+										</Trigger>
+										<Trigger Property="IsEnabled" Value="False">
+											<Setter TargetName="Bd" Property="Opacity" Value="0.3"/>
+											<Setter Property="Foreground" Value="#FF777777"/>
+										</Trigger>
+									</ControlTemplate.Triggers>
+								</ControlTemplate>
+							</Setter.Value>
+						</Setter>
+					</Style>
+					<!-- Small down arrow between steps to show the suggested order -->
+					<Style x:Key="FlowArrow" TargetType="TextBlock">
+						<Setter Property="Text" Value="▼"/>
+						<Setter Property="Foreground" Value="#FF00ACC1"/>
+						<Setter Property="FontSize" Value="9"/>
+						<Setter Property="HorizontalAlignment" Value="Center"/>
+						<Setter Property="Margin" Value="0,0,0,3"/>
+					</Style>
+				</StackPanel.Resources>
+				<Button x:Name="BtnElevate" Content="Restart as Administrator" Click="BtnElevate_Click" Margin="0,0,0,8" Padding="8" Background="#FFC2185B" Foreground="White" FontWeight="Bold" Visibility="Collapsed"
                         ToolTip="Relaunches WindowsMender with full administrator permissions."/>
 
-				<Button x:Name="BtnCheckServices" Content="1. Check Services &amp; Server" Click="BtnCheckServices_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
+				<Button x:Name="BtnCheckServices" Content="1. Check Services &amp; Server" Click="BtnCheckServices_Click" Margin="0,0,0,3" Padding="8" Background="#FF333333" Foreground="White"
                         ToolTip="Verifies core update services (wuauserv, bits, cryptsvc, msiserver) and checks server update manifests via COM API."/>
 
-				<Button x:Name="BtnShowFailures" Content="2. Show Update Failures" Click="BtnShowFailures_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
+				<TextBlock Style="{StaticResource FlowArrow}"/>
+
+				<Button x:Name="BtnShowFailures" Content="2. Show Update Failures" Click="BtnShowFailures_Click" Margin="0,0,0,3" Padding="8" Background="#FF333333" Foreground="White"
                         ToolTip="Scans the Windows System Event Log for recent update failure entries."/>
 
-				<Button x:Name="BtnCheckReboot" Content="3. Check Pending Reboot" Click="BtnCheckReboot_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
+				<TextBlock Style="{StaticResource FlowArrow}"/>
+
+				<Button x:Name="BtnCheckReboot" Content="3. Check Pending Reboot" Click="BtnCheckReboot_Click" Margin="0,0,0,3" Padding="8" Background="#FF333333" Foreground="White"
                         ToolTip="Checks registry flags for pending system reboots required by CBS or Windows Update."/>
 
-				<Button x:Name="BtnClearCaches" Content="4. Clear Update Caches" Click="BtnClearCaches_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
+				<TextBlock Style="{StaticResource FlowArrow}"/>
+
+				<Button x:Name="BtnClearCaches" Content="4. Clear Update Caches" Click="BtnClearCaches_Click" Margin="0,0,0,3" Padding="8" Background="#FF333333" Foreground="White"
                         ToolTip="Stops update services, then renames SoftwareDistribution and Catroot2 folders to .bak. Old .bak copies are deleted first."/>
 
-				<Button x:Name="BtnForceDetection" Content="5. Force Update Detection" Click="BtnForceDetection_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
+				<TextBlock Style="{StaticResource FlowArrow}"/>
+
+				<Button x:Name="BtnForceDetection" Content="5. Force Update Detection" Click="BtnForceDetection_Click" Margin="0,0,0,3" Padding="8" Background="#FF333333" Foreground="White"
                         ToolTip="Checks for update blockers, then asks the Windows Update Agent to scan for updates now."/>
 
-				<Button x:Name="BtnStoreRepair" Content="6. Run DISM RestoreHealth" Click="BtnStoreRepair_Click" Margin="0,0,0,12" Padding="10" Background="#FFD32F2F" Foreground="White" FontWeight="Bold"
-                        ToolTip="Performs a deep repair of the WinSxS component store image using DISM. (Note: This can take 5-15+ minutes depending on system corruption levels, CPU performance, and storage drive speed)."/>
+				<TextBlock Style="{StaticResource FlowArrow}"/>
 
-				<Button x:Name="BtnCancel" Content="Cancel Current Task" Click="BtnCancel_Click" Margin="0,0,0,0" Padding="10" Background="#FFEF6C00" Foreground="White" FontWeight="Bold" Visibility="Collapsed"
+				<Button x:Name="BtnStoreRepair" Content="6. Run DISM RestoreHealth" Click="BtnStoreRepair_Click" Margin="0,0,0,8" Padding="8" Background="#FF333333" Foreground="White"
+                        ToolTip="Last step. Performs a deep repair of the WinSxS component store image using DISM. (Note: This can take 5-15+ minutes depending on system corruption levels, CPU performance, and storage drive speed)."/>
+
+				<Button x:Name="BtnCancel" Content="Cancel Current Task" Click="BtnCancel_Click" Margin="0,0,0,0" Padding="8" Background="#FFEF6C00" Foreground="White" FontWeight="Bold" Visibility="Collapsed"
                         ToolTip="Stops the running task and restores the update services. Other buttons unlock when it is done."/>
 			</StackPanel>
 
