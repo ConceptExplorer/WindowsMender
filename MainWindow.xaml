@@ -58,8 +58,11 @@
 				<Button x:Name="BtnForceDetection" Content="5. Force Update Detection" Click="BtnForceDetection_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
                         ToolTip="Checks for update blockers, then asks the Windows Update Agent to scan for updates now."/>
 
-				<Button x:Name="BtnStoreRepair" Content="6. Run DISM RestoreHealth" Click="BtnStoreRepair_Click" Margin="0,0,0,15" Padding="10" Background="#FFD32F2F" Foreground="White" FontWeight="Bold"
+				<Button x:Name="BtnStoreRepair" Content="6. Run DISM RestoreHealth" Click="BtnStoreRepair_Click" Margin="0,0,0,12" Padding="10" Background="#FFD32F2F" Foreground="White" FontWeight="Bold"
                         ToolTip="Performs a deep repair of the WinSxS component store image using DISM. (Note: This can take 5-15+ minutes depending on system corruption levels, CPU performance, and storage drive speed)."/>
+
+				<Button x:Name="BtnCancel" Content="Cancel Current Task" Click="BtnCancel_Click" Margin="0,0,0,0" Padding="10" Background="#FFEF6C00" Foreground="White" FontWeight="Bold" Visibility="Collapsed"
+                        ToolTip="Stops the running task and restores the update services. Other buttons unlock when it is done."/>
 			</StackPanel>
 
 			<!-- Live Output Console Window -->
@@ -73,5 +76,19 @@
 				<TextBlock x:Name="TxtStatus" Text="Ready."/>
 			</StatusBarItem>
 		</StatusBar>
+
+		<!-- In-window confirmation overlay -->
+		<Grid x:Name="ConfirmOverlay" Grid.RowSpan="3" Margin="-15" Background="#B3000000" Visibility="Collapsed">
+			<Border Background="#FF252526" BorderBrush="#FF00ACC1" BorderThickness="1" CornerRadius="4" Padding="20" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center">
+				<StackPanel>
+					<TextBlock x:Name="ConfirmTitle" FontSize="16" FontWeight="Bold" Foreground="#FF00ACC1" Margin="0,0,0,10"/>
+					<TextBlock x:Name="ConfirmMessage" TextWrapping="Wrap" Foreground="#FFEEEEEE" FontSize="13" Margin="0,0,0,18"/>
+					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+						<Button x:Name="BtnConfirmCancel" Content="Cancel" Click="BtnConfirmCancel_Click" Width="90" Padding="8" Margin="0,0,10,0" Background="#FF3A3A3A" Foreground="White" BorderBrush="#FF555555"/>
+						<Button x:Name="BtnConfirmOk" Content="Continue" Click="BtnConfirmOk_Click" Width="100" Padding="8" Background="#FF00ACC1" Foreground="White" FontWeight="Bold" BorderBrush="#FF00ACC1"/>
+					</StackPanel>
+				</StackPanel>
+			</Border>
+		</Grid>
 	</Grid>
 </Window>

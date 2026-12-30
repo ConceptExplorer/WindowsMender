@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.ServiceProcess;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,6 +16,8 @@ namespace WindowsMender
     public partial class MainWindow : Window
     {
         private bool _busy;
+        private CancellationTokenSource? _cts;
+        private TaskCompletionSource<bool>? _confirmTcs;
         private string _readyStatus = "Status: Ready.";
         private Button[] _actionButtons = Array.Empty<Button>();
 
@@ -83,15 +86,22 @@ namespace WindowsMender
             foreach (var button in _actionButtons) button.IsEnabled = enabled;
         }
 
-        private async Task RunExclusiveAsync(Func<Task> action)
+        private async Task RunExclusiveAsync(Func<CancellationToken, Task> action, bool cancellable = false)
         {
             if (_busy) return;
             _busy = true;
+            _cts = new CancellationTokenSource();
             SetButtonsEnabled(false);
-            TxtStatus.Text = "Status: Working...";
+            BtnCancel.Visibility = cancellable ? Visibility.Visible : Visibility.Collapsed;
+            BtnCancel.IsEnabled = cancellable;
+            TxtStatus.Text = cancellable ? "Status: Working... Click Cancel to stop." : "Status: Working...";
             try
             {
-                await action();
+                await action(_cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                Log("[!] Task cancelled by user.");
             }
             catch (Exception ex)
             {
@@ -99,10 +109,43 @@ namespace WindowsMender
             }
             finally
             {
+                _cts.Dispose();
+                _cts = null;
+                BtnCancel.Visibility = Visibility.Collapsed;
                 _busy = false;
                 SetButtonsEnabled(true);
                 TxtStatus.Text = _readyStatus;
             }
+        }
+
+        private void BtnCancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_cts == null) return;
+            BtnCancel.IsEnabled = false;
+            Log("[!] Cancel requested. Stopping task and restoring services...");
+            _cts.Cancel();
+        }
+
+        private Task<bool> ConfirmAsync(string title, string message)
+        {
+            _confirmTcs = new TaskCompletionSource<bool>();
+            ConfirmTitle.Text = title;
+            ConfirmMessage.Text = message;
+            ConfirmOverlay.Visibility = Visibility.Visible;
+            BtnConfirmOk.Focus();
+            return _confirmTcs.Task;
+        }
+
+        private void BtnConfirmOk_Click(object sender, RoutedEventArgs e) => CloseConfirm(true);
+
+        private void BtnConfirmCancel_Click(object sender, RoutedEventArgs e) => CloseConfirm(false);
+
+        private void CloseConfirm(bool result)
+        {
+            ConfirmOverlay.Visibility = Visibility.Collapsed;
+            var tcs = _confirmTcs;
+            _confirmTcs = null;
+            tcs?.TrySetResult(result);
         }
 
         private bool RequireAdmin()
@@ -114,7 +157,7 @@ namespace WindowsMender
 
         private async void BtnCheckServices_Click(object sender, RoutedEventArgs e)
         {
-            await RunExclusiveAsync(async () =>
+            await RunExclusiveAsync(async token =>
             {
                 Log("\n--- Checking Windows Update Services ---");
                 string[] services = { "wuauserv", "bits", "cryptsvc", "msiserver" };
@@ -146,7 +189,7 @@ namespace WindowsMender
 
         private async void BtnShowFailures_Click(object sender, RoutedEventArgs e)
         {
-            await RunExclusiveAsync(async () =>
+            await RunExclusiveAsync(async token =>
             {
                 Log("\n--- Recent Update Failures ---");
                 var lines = await Task.Run(() =>
@@ -194,42 +237,73 @@ namespace WindowsMender
 
         private async void BtnClearCaches_Click(object sender, RoutedEventArgs e)
         {
-            await RunExclusiveAsync(async () =>
+            if (!await ConfirmAsync("Clear Update Caches",
+                "This stops the Windows Update services and renames SoftwareDistribution and Catroot2 to .bak. No restart is needed."))
+                return;
+
+            await RunExclusiveAsync(async token =>
             {
                 Log("\n--- Clearing SoftwareDistribution & Catroot2 ---");
                 if (!RequireAdmin()) return;
 
-                List<string> stuck = await ToggleServicesAsync(false);
-                if (stuck.Count > 0)
-                {
-                    Log($"[!] Could not stop: {string.Join(", ", stuck)}. Close other update tools and try again.");
-                    await ToggleServicesAsync(true);
-                    return;
-                }
-
                 string sysRoot = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows";
                 string sdPath = Path.Combine(sysRoot, "SoftwareDistribution");
                 string catPath = Path.Combine(sysRoot, "System32", "Catroot2");
+                bool cancelled = false;
 
                 try
                 {
+                    List<string> stuck = await ToggleServicesAsync(false, token);
+                    if (stuck.Count > 0)
+                    {
+                        Log($"[!] Could not stop: {string.Join(", ", stuck)}. Close other update tools and try again.");
+                        return;
+                    }
+                    token.ThrowIfCancellationRequested();
+
                     await Task.Run(() =>
                     {
-                        ClearFolder(sdPath);
-                        ClearFolder(catPath);
+                        if (!TryClearFolder(sdPath, out string sdError))
+                            Log($"[!] Could not clear SoftwareDistribution: {sdError}");
+
+                        // CryptSvc is trigger-started and can start again while we work, which locks Catroot2.
+                        string catError = "";
+                        bool catCleared = false;
+                        for (int attempt = 1; attempt <= 5; attempt++)
+                        {
+                            if (TryClearFolder(catPath, out string error))
+                            {
+                                catCleared = true;
+                                break;
+                            }
+                            catError = error;
+                            if (attempt == 5) break;
+                            Log($"[!] Catroot2 is locked (attempt {attempt}/5). Stopping cryptsvc again...");
+                            StopService("cryptsvc");
+                            Thread.Sleep(500);
+                        }
+                        if (!catCleared)
+                            Log($"[!] Could not clear Catroot2: {catError}");
                     });
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                    Log("[!] Cache clear cancelled by user.");
                 }
                 finally
                 {
                     await ToggleServicesAsync(true);
                 }
 
-                Log("Cache clear finished. Restart your PC before you scan for updates again.");
-            });
+                if (!cancelled)
+                    Log("Cache clear finished. You can scan for updates now.");
+            }, cancellable: true);
         }
 
-        private void ClearFolder(string path)
+        private bool TryClearFolder(string path, out string error)
         {
+            error = "";
             string bak = path + ".bak";
             string name = Path.GetFileName(path);
             try
@@ -237,22 +311,41 @@ namespace WindowsMender
                 if (!Directory.Exists(path))
                 {
                     Log($"[-] {name} not found, skipped.");
-                    return;
+                    return true;
                 }
                 if (Directory.Exists(bak)) Directory.Delete(bak, true);
                 else if (File.Exists(bak)) File.Delete(bak);
                 Directory.Move(path, bak);
                 Log($"[+] Cleared {name} (renamed to {name}.bak).");
+                return true;
             }
             catch (Exception ex)
             {
-                Log($"[!] Could not clear {name}: {ex.Message}");
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        private static void StopService(string name)
+        {
+            try
+            {
+                using ServiceController sc = new ServiceController(name);
+                if (sc.Status != ServiceControllerStatus.Stopped)
+                {
+                    sc.Stop();
+                    sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(10));
+                }
+            }
+            catch
+            {
+                // Retry loop reports the final error if this still fails.
             }
         }
 
         private async void BtnForceDetection_Click(object sender, RoutedEventArgs e)
         {
-            await RunExclusiveAsync(async () =>
+            await RunExclusiveAsync(async token =>
             {
                 Log("\n--- Forcing Update Detection ---");
                 if (IsWindowsUpdateBlocked(out string why))
@@ -316,20 +409,33 @@ namespace WindowsMender
 
         private async void BtnStoreRepair_Click(object sender, RoutedEventArgs e)
         {
-            await RunExclusiveAsync(async () =>
+            if (!await ConfirmAsync("Run DISM RestoreHealth",
+                "This can take 5 to 15 minutes or more. You can click Cancel to stop it. Restart your PC after it finishes."))
+                return;
+
+            await RunExclusiveAsync(async token =>
             {
                 Log("\n--- Running DISM Component Store Repair ---");
-                Log("[!] Note: This may take several minutes depending on system health, corruption level, and storage drive speed.");
-
                 if (!RequireAdmin()) return;
 
+                bool cancelled = false;
                 try
                 {
                     Log("[1/3] Stopping update services...");
-                    await ToggleServicesAsync(false);
+                    await ToggleServicesAsync(false, token);
+                    token.ThrowIfCancellationRequested();
 
                     Log("[2/3] Executing DISM /Online /Cleanup-Image /RestoreHealth...");
-                    await ExecuteProcessAsync("dism.exe", "/Online /Cleanup-Image /RestoreHealth");
+                    if (!await ExecuteProcessAsync("dism.exe", "/Online /Cleanup-Image /RestoreHealth", token))
+                    {
+                        cancelled = true;
+                        Log("[!] DISM stopped. The repair is not complete.");
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                    Log("[!] DISM repair cancelled by user.");
                 }
                 catch (Exception ex)
                 {
@@ -339,17 +445,18 @@ namespace WindowsMender
                 {
                     Log("[3/3] Restarting update services...");
                     await ToggleServicesAsync(true);
-                    Log("Repair sequence completed. Please reboot your PC.");
+                    Log(cancelled ? "Repair cancelled. You can run it again, or restart your PC." : "Repair sequence completed. Please reboot your PC.");
                 }
-            });
+            }, cancellable: true);
         }
 
-        private Task<List<string>> ToggleServicesAsync(bool start) => Task.Run(() =>
+        private Task<List<string>> ToggleServicesAsync(bool start, CancellationToken token = default) => Task.Run(() =>
         {
             var failed = new List<string>();
             string[] services = { "wuauserv", "bits", "cryptsvc" };
             foreach (string name in services)
             {
+                token.ThrowIfCancellationRequested();
                 try
                 {
                     using ServiceController sc = new ServiceController(name);
@@ -413,7 +520,8 @@ namespace WindowsMender
             }
         }
 
-        private async Task ExecuteProcessAsync(string fileName, string args)
+        // Returns true when the process finished. Returns false when it was cancelled and killed.
+        private async Task<bool> ExecuteProcessAsync(string fileName, string args, CancellationToken token)
         {
             ProcessStartInfo psi = new ProcessStartInfo
             {
@@ -442,8 +550,26 @@ namespace WindowsMender
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
 
-                await proc.WaitForExitAsync();
+                using (token.Register(() =>
+                {
+                    try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+                    catch { }
+                }))
+                {
+                    try
+                    {
+                        await proc.WaitForExitAsync(token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+                        catch { }
+                        await proc.WaitForExitAsync();
+                        return false;
+                    }
+                }
                 proc.WaitForExit(); // Flush remaining async output.
+                return true;
             }
         }
     }
