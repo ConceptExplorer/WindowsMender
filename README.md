@@ -1,15 +1,28 @@
-# WindowsMender v1.0.0
+# WindowsMender v1.1.0
+[![WinGet Package](https://img.shields.io/badge/WinGet-ConceptExplorer.WindowsMender-blue?logo=windows)](https://winget.run/pkg/ConceptExplorer/WindowsMender)
 
 ![WindowsMender UI Preview](assets/preview.png)
 
 A modern, lightweight WPF desktop application designed for Windows OS diagnostics, WinSxS component store repair, and update troubleshooting.
 
+## Installation
+
+You can install WindowsMender via WinGet:
+```powershell
+winget install ConceptExplorer.WindowsMender
+```
+*(Or download the standalone executable directly from the [Releases page](https://github.com/ConceptExplorer/WindowsMender/releases)).*
+
 ## Features
+- **Guided 6-Step Flow:** Numbered buttons with down arrows show the suggested order from first checks to deep repair.
 - **Admin Elevation Check:** Automatic UI prompt to restart with administrator privileges when needed.
-- **Service Diagnostics:** Inspects and controls core update services (`wuauserv`, `bits`, `cryptsvc`, `msiserver`).
-- **Event Log Reader:** Scans for recent Windows Update failure entries.
-- **Cache Cleaner:** Safely stops services and clears corrupted `SoftwareDistribution` and `Catroot2` caches.
-- **Component Store Repair:** Executes DISM `RestoreHealth` with clear progress feedback and speed/corruption guidance.
+- **Service Diagnostics:** Shows the status and startup type of core update services (`wuauserv`, `bits`, `cryptsvc`, `msiserver`) and warns when Windows Update is blocked, for example by Windows Update Blocker (WUB).
+- **Event Log Reader:** Scans the System event log in the background for recent Windows Update entries.
+- **Pending Reboot Check:** Reads the registry flags for pending CBS and Windows Update reboots.
+- **Cache Cleaner:** Stops update services, then clears `SoftwareDistribution` and `Catroot2` with retry if a folder is locked. No restart is needed.
+- **Force Update Detection:** Asks the Windows Update Agent to scan for updates now, with a UsoClient fallback.
+- **Component Store Repair:** Executes DISM `RestoreHealth` with live output and clear progress feedback.
+- **Safe Controls:** One task runs at a time, locked buttons fade out, long tasks show a Cancel button that restores services, and Clear Caches and DISM ask for confirmation in a dark in-window panel.
 - **Dark Mode UI:** Clean, responsive WPF user interface with text-wrapped logging and interactive tooltips.
 
 ## System Requirements
