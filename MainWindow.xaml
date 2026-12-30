@@ -53,10 +53,10 @@
                         ToolTip="Checks registry flags for pending system reboots required by CBS or Windows Update."/>
 
 				<Button x:Name="BtnClearCaches" Content="4. Clear Update Caches" Click="BtnClearCaches_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
-                        ToolTip="Safely stops update services and renames corrupted SoftwareDistribution and Catroot2 folders."/>
+                        ToolTip="Stops update services, then renames SoftwareDistribution and Catroot2 folders to .bak. Old .bak copies are deleted first."/>
 
 				<Button x:Name="BtnForceDetection" Content="5. Force Update Detection" Click="BtnForceDetection_Click" Margin="0,0,0,8" Padding="10" Background="#FF333333" Foreground="White"
-                        ToolTip="Triggers UsoClient.exe to immediately scan for updates with Microsoft servers."/>
+                        ToolTip="Checks for update blockers, then asks the Windows Update Agent to scan for updates now."/>
 
 				<Button x:Name="BtnStoreRepair" Content="6. Run DISM RestoreHealth" Click="BtnStoreRepair_Click" Margin="0,0,0,15" Padding="10" Background="#FFD32F2F" Foreground="White" FontWeight="Bold"
                         ToolTip="Performs a deep repair of the WinSxS component store image using DISM. (Note: This can take 5-15+ minutes depending on system corruption levels, CPU performance, and storage drive speed)."/>
