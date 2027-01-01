@@ -5,13 +5,16 @@
 
 A modern, lightweight WPF desktop application designed for Windows OS diagnostics, WinSxS component store repair, and update troubleshooting.
 
-## Installation
+## Install with Winget
 
-You can install WindowsMender via WinGet:
+Windows 11 includes Winget. Open **PowerShell** and run:
 ```powershell
-winget install ConceptExplorer.WindowsMender
+winget install --id ConceptExplorer.WindowsMender --exact --source winget
 ```
-*(Or download the standalone executable directly from the [Releases page](https://github.com/ConceptExplorer/WindowsMender/releases)).*
+
+Windows Sandbox does not include Winget. Install Winget in the sandbox first, then run the command.
+
+You can also download the standalone executable from the [Releases page](https://github.com/ConceptExplorer/WindowsMender/releases).
 
 ## Features
 - **Guided 6-Step Flow:** Numbered buttons with down arrows show the suggested order from first checks to deep repair.
