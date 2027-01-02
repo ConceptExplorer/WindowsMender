@@ -1,5 +1,7 @@
 # WindowsMender v1.1.0
 
+[![WinGet](https://img.shields.io/badge/WinGet-ConceptExplorer.WindowsMender-0078D4?logo=windows&logoColor=white)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/c/ConceptExplorer/WindowsMender)
+
 ![WindowsMender UI Preview](assets/preview.png)
 
 A modern, lightweight WPF desktop application designed for Windows OS diagnostics, WinSxS component store repair, and update troubleshooting.
@@ -8,12 +10,14 @@ A modern, lightweight WPF desktop application designed for Windows OS diagnostic
 
 Download the standalone executable from the [Releases page](https://github.com/ConceptExplorer/WindowsMender/releases). Run it as administrator.
 
-### Winget (not live yet)
+### Winget
 
-The version 1.1.0 package is merged into the Winget repository, but it is not in the public Winget catalog yet. When Microsoft publishes it, open **PowerShell** on Windows 11 and run:
+WindowsMender 1.1.0 is available in the public Winget catalog. Open **PowerShell** on Windows 11 and run:
 ```powershell
 winget install --id ConceptExplorer.WindowsMender --exact --source winget
 ```
+
+If Winget cannot find the package, run `winget source update` first.
 
 Windows Sandbox does not include Winget. Install Winget in the sandbox first, then run the same command. Windows 10 users may need to update App Installer first.
 
